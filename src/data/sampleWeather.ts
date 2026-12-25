@@ -12,18 +12,6 @@ export type ForecastDay = {
   rainChance: number;
 };
 
-export type CurrentWeatherData = {
-  city: SampleCity;
-  temperature: number;
-  condition: string;
-};
-
-export const sampleCurrentWeather: CurrentWeatherData = {
-  city: { id: "london", name: "London", country: "United Kingdom" },
-  temperature: 18,
-  condition: "Partly cloudy",
-};
-
 export const sampleForecast: ForecastDay[] = [
   { day: "Monday · Today", condition: "Partly cloudy", high: 20, low: 12, rainChance: 20 },
   { day: "Tuesday", condition: "Sunny", high: 22, low: 13, rainChance: 5 },

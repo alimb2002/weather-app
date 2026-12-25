@@ -9,7 +9,7 @@ export default function ForecastList({ days }: ForecastListProps) {
   return (
     <View className="gap-3">
       <Text accessibilityRole="header" className="text-xl font-bold text-slate-900">
-        5-day forecast
+        5-day forecast · Sample
       </Text>
       <View className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
         {days.map((day, index) => (

@@ -1,22 +1,59 @@
 import "./global.css";
 import { StatusBar } from "expo-status-bar";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import CitySearch from "./src/components/CitySearch";
 import CurrentWeather from "./src/components/CurrentWeather";
 import FavouriteCities from "./src/components/FavouriteCities";
 import ForecastList from "./src/components/ForecastList";
-import { sampleCurrentWeather, sampleFavourites, sampleForecast } from "./src/data/sampleWeather";
+import { sampleFavourites, sampleForecast } from "./src/data/sampleWeather";
+import { fetchCurrentWeather } from "./src/services/openMeteo";
 import type { City } from "./src/types/city";
+import type { CurrentWeatherState } from "./src/types/weather";
 
 export default function App() {
   const [message, setMessage] = useState("");
-  const [selectedCity, setSelectedCity] = useState<City | null>(null);
+  const [weatherSelection, setWeatherSelection] = useState<{
+    city: City;
+    state: CurrentWeatherState;
+  } | null>(null);
+  const weatherRequestId = useRef(0);
+  const weatherController = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      weatherRequestId.current += 1;
+      weatherController.current?.abort();
+    };
+  }, []);
+
+  async function loadWeather(city: City) {
+    const id = ++weatherRequestId.current;
+    weatherController.current?.abort();
+    const controller = new AbortController();
+    weatherController.current = controller;
+    setWeatherSelection({ city, state: { status: "loading" } });
+
+    try {
+      const data = await fetchCurrentWeather(city, controller.signal);
+      if (id !== weatherRequestId.current || controller.signal.aborted) return;
+      setWeatherSelection({ city, state: { status: "success", data } });
+    } catch {
+      if (id !== weatherRequestId.current || controller.signal.aborted) return;
+      setWeatherSelection({ city, state: { status: "error" } });
+    } finally {
+      if (id === weatherRequestId.current) weatherController.current = null;
+    }
+  }
 
   function selectCity(city: City) {
-    setSelectedCity(city);
     setMessage("");
+    void loadWeather(city);
+  }
+
+  function retryWeather() {
+    if (weatherSelection) void loadWeather(weatherSelection.city);
   }
 
   function previewSave() {
@@ -45,22 +82,20 @@ export default function App() {
                 <Text accessibilityRole="header" className="text-3xl font-bold text-slate-900">
                   Weather
                 </Text>
-                <Text className="text-sm text-slate-600">Sample weather dashboard</Text>
+                <Text className="text-sm text-slate-600">Current weather and sample forecast</Text>
               </View>
               <CitySearch onSelect={selectCity} />
-              {selectedCity ? (
-                <Text accessibilityLiveRegion="polite" className="text-sm font-semibold text-teal-800">
-                  Selected city: {selectedCity.name}
-                  {selectedCity.region ? ` · ${selectedCity.region}` : ""}
-                  {selectedCity.country ? ` · ${selectedCity.country}` : ""}
-                </Text>
-              ) : null}
               {message ? (
                 <Text accessibilityLiveRegion="polite" className="text-sm text-teal-800">
                   {message}
                 </Text>
               ) : null}
-              <CurrentWeather weather={sampleCurrentWeather} onSave={previewSave} />
+              <CurrentWeather
+                city={weatherSelection?.city ?? null}
+                state={weatherSelection?.state ?? { status: "idle" }}
+                onRetry={retryWeather}
+                onSave={previewSave}
+              />
               <ForecastList days={sampleForecast} />
               <FavouriteCities cities={sampleFavourites} onRemove={previewRemove} />
             </View>

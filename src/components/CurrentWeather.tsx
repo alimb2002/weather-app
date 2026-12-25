@@ -1,30 +1,67 @@
-import { Pressable, Text, View } from "react-native";
-import type { CurrentWeatherData } from "../data/sampleWeather";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import type { City } from "../types/city";
+import type { CurrentWeatherState } from "../types/weather";
+import { weatherCodeToText } from "../utils/weatherCodes";
 
 type CurrentWeatherProps = {
-  weather: CurrentWeatherData;
+  city: City | null;
+  state: CurrentWeatherState;
+  onRetry: () => void;
   onSave: () => void;
 };
 
-export default function CurrentWeather({ weather, onSave }: CurrentWeatherProps) {
+export default function CurrentWeather({ city, state, onRetry, onSave }: CurrentWeatherProps) {
   return (
     <View className="gap-3 rounded-3xl bg-slate-900 p-5">
       <Text className="text-xs font-semibold uppercase tracking-widest text-teal-300">
         Current weather
       </Text>
-      <View>
-        <Text className="text-2xl font-bold text-white">{weather.city.name}</Text>
-        <Text className="text-sm text-slate-300">{weather.city.country}</Text>
-      </View>
-      <Text className="text-5xl font-bold text-white">{weather.temperature}°C</Text>
-      <Text className="text-lg text-slate-200">{weather.condition}</Text>
-      <Pressable
-        accessibilityRole="button"
-        onPress={onSave}
-        className="mt-1 min-h-12 items-center justify-center rounded-xl border border-slate-500 px-4 active:bg-slate-800"
-      >
-        <Text className="font-semibold text-white">Save to favourites</Text>
-      </Pressable>
+      {city ? (
+        <View>
+          <Text className="text-2xl font-bold text-white">{city.name}</Text>
+          <Text className="text-sm text-slate-300">
+            {city.region ?? "Region unavailable"} · {city.country ?? "Country unavailable"}
+          </Text>
+        </View>
+      ) : null}
+      {!city || state.status === "idle" ? (
+        <Text className="text-base text-slate-200">Search for a city to see current weather.</Text>
+      ) : null}
+      {city && state.status === "loading" ? (
+        <View className="flex-row items-center gap-2">
+          <ActivityIndicator color="#5eead4" />
+          <Text accessibilityLiveRegion="polite" className="text-base text-slate-200">
+            Loading current weather…
+          </Text>
+        </View>
+      ) : null}
+      {city && state.status === "error" ? (
+        <View className="gap-3">
+          <Text accessibilityLiveRegion="polite" className="text-base text-slate-200">
+            Could not load current weather. Check your connection and try again.
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onRetry}
+            className="min-h-12 items-center justify-center rounded-xl border border-slate-500 px-4 active:bg-slate-800"
+          >
+            <Text className="font-semibold text-white">Try again</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {city && state.status === "success" ? (
+        <>
+          <Text className="text-5xl font-bold text-white">{state.data.temperature}°C</Text>
+          <Text className="text-lg text-slate-200">{weatherCodeToText(state.data.weatherCode)}</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={onSave}
+            className="mt-1 min-h-12 items-center justify-center rounded-xl border border-slate-500 px-4 active:bg-slate-800"
+          >
+            <Text className="font-semibold text-white">Save to favourites</Text>
+          </Pressable>
+        </>
+      ) : null}
     </View>
   );
 }

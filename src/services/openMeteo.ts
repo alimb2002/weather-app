@@ -1,4 +1,5 @@
 import type { City } from "../types/city";
+import type { CurrentWeatherData } from "../types/weather";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -46,4 +47,36 @@ export async function searchCities(name: string, signal: AbortSignal): Promise<C
   if (!Array.isArray(data.results)) throw new Error("Invalid search results");
 
   return data.results.map(parseCity);
+}
+
+export async function fetchCurrentWeather(
+  city: City,
+  signal: AbortSignal,
+): Promise<CurrentWeatherData> {
+  const params = new URLSearchParams({
+    latitude: String(city.latitude),
+    longitude: String(city.longitude),
+    current: "temperature_2m,weather_code",
+    temperature_unit: "celsius",
+  });
+  const response = await fetch(
+    `https://api.open-meteo.com/v1/forecast?${params.toString()}`,
+    { signal },
+  );
+  if (!response.ok) throw new Error("Weather request failed");
+
+  const data: unknown = await response.json();
+  if (!isRecord(data) || data.error === true || !isRecord(data.current)) {
+    throw new Error("Invalid weather response");
+  }
+  const { temperature_2m: temperature, weather_code: weatherCode } = data.current;
+  if (
+    typeof temperature !== "number" ||
+    !Number.isFinite(temperature) ||
+    typeof weatherCode !== "number" ||
+    !Number.isFinite(weatherCode)
+  ) {
+    throw new Error("Invalid current weather");
+  }
+  return { temperature, weatherCode };
 }
