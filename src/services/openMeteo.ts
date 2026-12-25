@@ -30,7 +30,6 @@ async function fetchJson(url: string, signal: AbortSignal): Promise<unknown> {
 
   try {
     const request = (async (): Promise<unknown> => {
-      await new Promise<void>(() => {}); // TEMP: remove this line after testing the timeout.
       const response = await fetch(url, { signal: controller.signal });
       if (!response.ok) throw new Error("Request failed");
       const data: unknown = await response.json();

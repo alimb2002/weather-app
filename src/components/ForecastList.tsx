@@ -1,4 +1,4 @@
-import { Text, View } from "react-native";
+import { Linking, Text, View } from "react-native";
 import type { ForecastDay } from "../types/weather";
 import { formatForecastDay } from "../utils/dates";
 import { weatherCodeToText } from "../utils/weatherCodes";
@@ -36,6 +36,13 @@ export default function ForecastList({ days }: ForecastListProps) {
           </View>
         ))}
       </View>
+      <Text
+        accessibilityRole="link"
+        onPress={() => void Linking.openURL("https://open-meteo.com").catch(() => {})}
+        className="self-start text-xs text-teal-700 underline"
+      >
+        Weather data by Open-Meteo.com
+      </Text>
     </View>
   );
 }
