@@ -7,16 +7,16 @@ import CitySearch from "./src/components/CitySearch";
 import CurrentWeather from "./src/components/CurrentWeather";
 import FavouriteCities from "./src/components/FavouriteCities";
 import ForecastList from "./src/components/ForecastList";
-import { sampleFavourites, sampleForecast } from "./src/data/sampleWeather";
-import { fetchCurrentWeather } from "./src/services/openMeteo";
+import { sampleFavourites } from "./src/data/sampleWeather";
+import { fetchWeather } from "./src/services/openMeteo";
 import type { City } from "./src/types/city";
-import type { CurrentWeatherState } from "./src/types/weather";
+import type { WeatherState } from "./src/types/weather";
 
 export default function App() {
   const [message, setMessage] = useState("");
   const [weatherSelection, setWeatherSelection] = useState<{
     city: City;
-    state: CurrentWeatherState;
+    state: WeatherState;
   } | null>(null);
   const weatherRequestId = useRef(0);
   const weatherController = useRef<AbortController | null>(null);
@@ -36,7 +36,7 @@ export default function App() {
     setWeatherSelection({ city, state: { status: "loading" } });
 
     try {
-      const data = await fetchCurrentWeather(city, controller.signal);
+      const data = await fetchWeather(city, controller.signal);
       if (id !== weatherRequestId.current || controller.signal.aborted) return;
       setWeatherSelection({ city, state: { status: "success", data } });
     } catch {
@@ -82,7 +82,7 @@ export default function App() {
                 <Text accessibilityRole="header" className="text-3xl font-bold text-slate-900">
                   Weather
                 </Text>
-                <Text className="text-sm text-slate-600">Current weather and sample forecast</Text>
+                <Text className="text-sm text-slate-600">Current weather and 5-day forecast</Text>
               </View>
               <CitySearch onSelect={selectCity} />
               {message ? (
@@ -96,7 +96,9 @@ export default function App() {
                 onRetry={retryWeather}
                 onSave={previewSave}
               />
-              <ForecastList days={sampleForecast} />
+              {weatherSelection?.state.status === "success" ? (
+                <ForecastList days={weatherSelection.state.data.forecast} />
+              ) : null}
               <FavouriteCities cities={sampleFavourites} onRemove={previewRemove} />
             </View>
           </ScrollView>

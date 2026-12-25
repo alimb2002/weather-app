@@ -1,11 +1,11 @@
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import type { City } from "../types/city";
-import type { CurrentWeatherState } from "../types/weather";
+import type { WeatherState } from "../types/weather";
 import { weatherCodeToText } from "../utils/weatherCodes";
 
 type CurrentWeatherProps = {
   city: City | null;
-  state: CurrentWeatherState;
+  state: WeatherState;
   onRetry: () => void;
   onSave: () => void;
 };
@@ -51,8 +51,8 @@ export default function CurrentWeather({ city, state, onRetry, onSave }: Current
       ) : null}
       {city && state.status === "success" ? (
         <>
-          <Text className="text-5xl font-bold text-white">{state.data.temperature}°C</Text>
-          <Text className="text-lg text-slate-200">{weatherCodeToText(state.data.weatherCode)}</Text>
+          <Text className="text-5xl font-bold text-white">{state.data.current.temperature}°C</Text>
+          <Text className="text-lg text-slate-200">{weatherCodeToText(state.data.current.weatherCode)}</Text>
           <Pressable
             accessibilityRole="button"
             onPress={onSave}

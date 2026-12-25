@@ -3,8 +3,21 @@ export type CurrentWeatherData = {
   weatherCode: number;
 };
 
-export type CurrentWeatherState =
+export type ForecastDay = {
+  date: string;
+  high: number;
+  low: number;
+  weatherCode: number;
+  rainChance: number | null;
+};
+
+export type WeatherData = {
+  current: CurrentWeatherData;
+  forecast: ForecastDay[];
+};
+
+export type WeatherState =
   | { status: "idle" }
   | { status: "loading" }
   | { status: "error" }
-  | { status: "success"; data: CurrentWeatherData };
+  | { status: "success"; data: WeatherData };
