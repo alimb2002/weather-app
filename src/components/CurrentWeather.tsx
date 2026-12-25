@@ -42,7 +42,9 @@ export default function CurrentWeather({
       {city && state.status === "error" ? (
         <View className="gap-3">
           <Text accessibilityLiveRegion="polite" className="text-base text-slate-200">
-            Could not load current weather. Check your connection and try again.
+            {state.reason === "timeout"
+              ? "Request timed out. Try again."
+              : "Could not load current weather. Check your connection and try again."}
           </Text>
           <Pressable
             accessibilityRole="button"

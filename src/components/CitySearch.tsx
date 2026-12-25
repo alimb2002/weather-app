@@ -1,11 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { ActivityIndicator, Keyboard, Pressable, Text, TextInput, View } from "react-native";
-import { searchCities } from "../services/openMeteo";
+import { RequestTimeoutError, searchCities } from "../services/openMeteo";
 import type { City } from "../types/city";
 import CityResults from "./CityResults";
 
 type CitySearchProps = {
   onSelect: (city: City) => void;
+  ref?: Ref<CitySearchHandle>;
+};
+
+export type CitySearchHandle = {
+  setCityName: (name: string) => void;
 };
 
 type SearchState =
@@ -14,13 +19,23 @@ type SearchState =
   | { status: "loading" }
   | { status: "results"; cities: City[] }
   | { status: "empty" }
-  | { status: "error" };
+  | { status: "error"; reason: "timeout" | "request" };
 
-export default function CitySearch({ onSelect }: CitySearchProps) {
+export default function CitySearch({ onSelect, ref }: CitySearchProps) {
   const [query, setQuery] = useState("");
   const [state, setState] = useState<SearchState>({ status: "idle" });
   const requestId = useRef(0);
   const controller = useRef<AbortController | null>(null);
+
+  useImperativeHandle(ref, () => ({
+    setCityName(name: string) {
+      requestId.current += 1;
+      controller.current?.abort();
+      controller.current = null;
+      setQuery(name);
+      setState({ status: "idle" });
+    },
+  }), []);
 
   useEffect(() => {
     return () => {
@@ -57,9 +72,9 @@ export default function CitySearch({ onSelect }: CitySearchProps) {
       const cities = await searchCities(name, currentController.signal);
       if (id !== requestId.current || currentController.signal.aborted) return;
       setState(cities.length ? { status: "results", cities } : { status: "empty" });
-    } catch {
+    } catch (error) {
       if (id !== requestId.current || currentController.signal.aborted) return;
-      setState({ status: "error" });
+      setState({ status: "error", reason: error instanceof RequestTimeoutError ? "timeout" : "request" });
     } finally {
       if (id === requestId.current) controller.current = null;
     }
@@ -116,14 +131,16 @@ export default function CitySearch({ onSelect }: CitySearchProps) {
       {state.status === "error" ? (
         <View className="gap-2">
           <Text accessibilityLiveRegion="polite" className="text-sm text-red-700">
-            Could not search for cities. Check your connection and try again.
+            {state.reason === "timeout"
+              ? "Request timed out. Try again."
+              : "Could not search for cities. Check your connection and try again."}
           </Text>
           <Pressable
             accessibilityRole="button"
             onPress={() => void submitSearch()}
             className="min-h-12 self-start justify-center rounded-xl bg-slate-200 px-4 active:bg-slate-300"
           >
-            <Text className="font-semibold text-slate-800">Retry</Text>
+            <Text className="font-semibold text-slate-800">Try again</Text>
           </Pressable>
         </View>
       ) : null}

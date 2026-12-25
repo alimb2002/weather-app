@@ -7,4 +7,4 @@ export type City = {
   longitude: number;
 };
 
-export type FavouriteStorageStatus = "loading" | "ready" | "saving" | "error";
+export type FavouriteStorageStatus = "loading" | "ready" | "saving" | "error" | "timeout";

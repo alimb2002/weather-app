@@ -19,5 +19,5 @@ export type WeatherData = {
 export type WeatherState =
   | { status: "idle" }
   | { status: "loading" }
-  | { status: "error" }
+  | { status: "error"; reason: "timeout" | "request" }
   | { status: "success"; data: WeatherData };

@@ -1,6 +1,47 @@
 import type { City } from "../types/city";
 import type { ForecastDay, WeatherData } from "../types/weather";
 
+const REQUEST_TIMEOUT_MS = 10_000;
+
+export class RequestTimeoutError extends Error {
+  constructor() {
+    super("Request timed out");
+    this.name = "RequestTimeoutError";
+  }
+}
+
+async function fetchJson(url: string, signal: AbortSignal): Promise<unknown> {
+  if (signal.aborted) throw new Error("Request cancelled");
+
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let onAbort = () => {};
+  const cancelled = new Promise<never>((_, reject) => {
+    onAbort = () => {
+      reject(new Error("Request cancelled"));
+      controller.abort();
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    timer = setTimeout(() => {
+      reject(new RequestTimeoutError());
+      controller.abort();
+    }, REQUEST_TIMEOUT_MS);
+  });
+
+  try {
+    const request = (async (): Promise<unknown> => {
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) throw new Error("Request failed");
+      const data: unknown = await response.json();
+      return data;
+    })();
+    return await Promise.race([request, cancelled]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+    signal.removeEventListener("abort", onAbort);
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
@@ -35,13 +76,10 @@ export async function searchCities(name: string, signal: AbortSignal): Promise<C
     language: "en",
     format: "json",
   });
-  const response = await fetch(
+  const data = await fetchJson(
     `https://geocoding-api.open-meteo.com/v1/search?${params.toString()}`,
-    { signal },
+    signal,
   );
-  if (!response.ok) throw new Error("City search failed");
-
-  const data: unknown = await response.json();
   if (!isRecord(data) || data.error === true) throw new Error("Invalid search response");
   if (data.results === undefined) return [];
   if (!Array.isArray(data.results)) throw new Error("Invalid search results");
@@ -105,13 +143,10 @@ export async function fetchWeather(
     forecast_days: "5",
     temperature_unit: "celsius",
   });
-  const response = await fetch(
+  const data = await fetchJson(
     `https://api.open-meteo.com/v1/forecast?${params.toString()}`,
-    { signal },
+    signal,
   );
-  if (!response.ok) throw new Error("Weather request failed");
-
-  const data: unknown = await response.json();
   if (!isRecord(data) || data.error === true || !isRecord(data.current)) {
     throw new Error("Invalid weather response");
   }

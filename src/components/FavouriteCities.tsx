@@ -26,10 +26,12 @@ export default function FavouriteCities({
           </Text>
         </View>
       ) : null}
-      {status === "error" ? (
+      {status === "error" || status === "timeout" ? (
         <View className="gap-2">
           <Text accessibilityLiveRegion="polite" className="text-sm text-red-700">
-            Could not load saved favourites. Your stored cities have been left unchanged.
+            {status === "timeout"
+              ? "Request timed out. Try again."
+              : "Could not reload saved favourites. Try again."}
           </Text>
           <Pressable
             accessibilityRole="button"
