@@ -6,3 +6,5 @@ export type City = {
   latitude: number;
   longitude: number;
 };
+
+export type FavouriteStorageStatus = "loading" | "ready" | "saving" | "error";

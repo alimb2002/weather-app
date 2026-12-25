@@ -8,9 +8,13 @@ type CurrentWeatherProps = {
   state: WeatherState;
   onRetry: () => void;
   onSave: () => void;
+  canSave: boolean;
+  isSaved: boolean;
 };
 
-export default function CurrentWeather({ city, state, onRetry, onSave }: CurrentWeatherProps) {
+export default function CurrentWeather({
+  city, state, onRetry, onSave, canSave, isSaved,
+}: CurrentWeatherProps) {
   return (
     <View className="gap-3 rounded-3xl bg-slate-900 p-5">
       <Text className="text-xs font-semibold uppercase tracking-widest text-teal-300">
@@ -55,10 +59,14 @@ export default function CurrentWeather({ city, state, onRetry, onSave }: Current
           <Text className="text-lg text-slate-200">{weatherCodeToText(state.data.current.weatherCode)}</Text>
           <Pressable
             accessibilityRole="button"
+            accessibilityState={{ disabled: !canSave || isSaved }}
+            disabled={!canSave || isSaved}
             onPress={onSave}
-            className="mt-1 min-h-12 items-center justify-center rounded-xl border border-slate-500 px-4 active:bg-slate-800"
+            className="mt-1 min-h-12 items-center justify-center rounded-xl border border-slate-500 px-4 active:bg-slate-800 disabled:opacity-50"
           >
-            <Text className="font-semibold text-white">Save to favourites</Text>
+            <Text className="font-semibold text-white">
+              {isSaved ? "Saved to favourites" : "Save to favourites"}
+            </Text>
           </Pressable>
         </>
       ) : null}
