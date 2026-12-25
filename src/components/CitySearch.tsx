@@ -1,18 +1,74 @@
-import { useState } from "react";
-import { Keyboard, Pressable, Text, TextInput, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Keyboard, Pressable, Text, TextInput, View } from "react-native";
+import { searchCities } from "../services/openMeteo";
+import type { City } from "../types/city";
+import CityResults from "./CityResults";
 
 type CitySearchProps = {
-  onSearch: (city: string) => void;
+  onSelect: (city: City) => void;
 };
 
-export default function CitySearch({ onSearch }: CitySearchProps) {
-  const [query, setQuery] = useState("");
+type SearchState =
+  | { status: "idle" }
+  | { status: "hint" }
+  | { status: "loading" }
+  | { status: "results"; cities: City[] }
+  | { status: "empty" }
+  | { status: "error" };
 
-  function submitSearch() {
-    const city = query.trim();
-    if (!city) return;
+export default function CitySearch({ onSelect }: CitySearchProps) {
+  const [query, setQuery] = useState("");
+  const [state, setState] = useState<SearchState>({ status: "idle" });
+  const requestId = useRef(0);
+  const controller = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      requestId.current += 1;
+      controller.current?.abort();
+    };
+  }, []);
+
+  function changeQuery(value: string) {
+    requestId.current += 1;
+    controller.current?.abort();
+    controller.current = null;
+    setQuery(value);
+    setState({ status: "idle" });
+  }
+
+  async function submitSearch() {
+    const name = query.trim();
     Keyboard.dismiss();
-    onSearch(city);
+    const id = ++requestId.current;
+    controller.current?.abort();
+    controller.current = null;
+
+    if (name.length < 2) {
+      setState({ status: "hint" });
+      return;
+    }
+
+    const currentController = new AbortController();
+    controller.current = currentController;
+    setState({ status: "loading" });
+
+    try {
+      const cities = await searchCities(name, currentController.signal);
+      if (id !== requestId.current || currentController.signal.aborted) return;
+      setState(cities.length ? { status: "results", cities } : { status: "empty" });
+    } catch {
+      if (id !== requestId.current || currentController.signal.aborted) return;
+      setState({ status: "error" });
+    } finally {
+      if (id === requestId.current) controller.current = null;
+    }
+  }
+
+  function selectCity(city: City) {
+    setQuery(city.name);
+    setState({ status: "idle" });
+    onSelect(city);
   }
 
   return (
@@ -25,20 +81,55 @@ export default function CitySearch({ onSearch }: CitySearchProps) {
           placeholder="e.g. London"
           placeholderTextColor="#64748b"
           value={query}
-          onChangeText={setQuery}
-          onSubmitEditing={submitSearch}
+          onChangeText={changeQuery}
+          onSubmitEditing={() => void submitSearch()}
           returnKeyType="search"
         />
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ disabled: !query.trim() }}
           disabled={!query.trim()}
-          onPress={submitSearch}
+          onPress={() => void submitSearch()}
           className="min-h-12 items-center justify-center rounded-xl bg-teal-700 px-5 active:bg-teal-800 disabled:opacity-50"
         >
           <Text className="font-semibold text-white">Search</Text>
         </Pressable>
       </View>
+      {state.status === "hint" ? (
+        <Text accessibilityLiveRegion="polite" className="text-sm text-slate-600">
+          Enter at least two characters to search.
+        </Text>
+      ) : null}
+      {state.status === "loading" ? (
+        <View className="flex-row items-center gap-2 py-2">
+          <ActivityIndicator color="#0f766e" />
+          <Text accessibilityLiveRegion="polite" className="text-sm text-slate-600">
+            Searching cities…
+          </Text>
+        </View>
+      ) : null}
+      {state.status === "empty" ? (
+        <Text accessibilityLiveRegion="polite" className="text-sm text-slate-600">
+          No cities found. Try another name.
+        </Text>
+      ) : null}
+      {state.status === "error" ? (
+        <View className="gap-2">
+          <Text accessibilityLiveRegion="polite" className="text-sm text-red-700">
+            Could not search for cities. Check your connection and try again.
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void submitSearch()}
+            className="min-h-12 self-start justify-center rounded-xl bg-slate-200 px-4 active:bg-slate-300"
+          >
+            <Text className="font-semibold text-slate-800">Retry</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {state.status === "results" ? (
+        <CityResults cities={state.cities} onSelect={selectCity} />
+      ) : null}
     </View>
   );
 }

@@ -8,12 +8,15 @@ import CurrentWeather from "./src/components/CurrentWeather";
 import FavouriteCities from "./src/components/FavouriteCities";
 import ForecastList from "./src/components/ForecastList";
 import { sampleCurrentWeather, sampleFavourites, sampleForecast } from "./src/data/sampleWeather";
+import type { City } from "./src/types/city";
 
 export default function App() {
   const [message, setMessage] = useState("");
+  const [selectedCity, setSelectedCity] = useState<City | null>(null);
 
-  function previewSearch(city: string) {
-    setMessage(`Search for "${city}" will be available when city search is connected.`);
+  function selectCity(city: City) {
+    setSelectedCity(city);
+    setMessage("");
   }
 
   function previewSave() {
@@ -44,7 +47,14 @@ export default function App() {
                 </Text>
                 <Text className="text-sm text-slate-600">Sample weather dashboard</Text>
               </View>
-              <CitySearch onSearch={previewSearch} />
+              <CitySearch onSelect={selectCity} />
+              {selectedCity ? (
+                <Text accessibilityLiveRegion="polite" className="text-sm font-semibold text-teal-800">
+                  Selected city: {selectedCity.name}
+                  {selectedCity.region ? ` · ${selectedCity.region}` : ""}
+                  {selectedCity.country ? ` · ${selectedCity.country}` : ""}
+                </Text>
+              ) : null}
               {message ? (
                 <Text accessibilityLiveRegion="polite" className="text-sm text-teal-800">
                   {message}
